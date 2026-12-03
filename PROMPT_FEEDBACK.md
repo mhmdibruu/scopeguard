@@ -1,6 +1,61 @@
 # PROMPT_FEEDBACK.md: build-prompt test log
 
-_Practice run started 2026-12-03. Each entry: prompt section · what happened · suggested wording fix._
+_Practice run 2026-12-03. Stand-ins: Groq for Bedrock; browser speech + fake Koala for Hey Koala. Result: all 7 build steps done, 5 test suites green, voice demo confirmed working by the user._
+
+---
+
+## Wrap-up summary
+
+### The 5 most important prompt changes
+
+1. **Make typed chat a first-class agent loop that's independent of Hey Koala (§9 steps 4–5, §10 backup). Entries #14, #8.**
+   Under §4, Hey Koala's LLM is the only thing that holds a conversation, so "typed chat first, then voice" and the "typed-chat stage backup" have no engine unless we build one. Add: *"Step 4: build `/koala/config`, the tool endpoints and a text-only agent loop (Bedrock Converse + the same tool definitions). It powers typed chat and is the stage backup. Step 5: add Hey Koala for voice only."*
+
+2. **Spell out the code-level rules the prototype lessons imply (§7). Entries #12, #13, #18, #22.**
+   Add four lines:
+   - *"A Change Order's quote must be words the client really said, never stitched or paraphrased."*
+   - *"If post-call drafting fails, still create the Change Order with a placeholder estimate flagged for review. Never drop a logged request; clamp hours to a sane range."*
+   - *"Hang-up must never drop a request whose tool call was in flight."*
+   - *"Onboarding: code flags any extracted item not found in the SOW text."*
+
+3. **Fix the demo script against the seed data (§10, §5). Entry #21.**
+   Step 1 creates FreshBake live, but step 2 needs FreshBake's sprint progress. Replace step 1 with: *"Onboard a second client (Bloom & Co) from a PDF; FreshBake is pre-seeded with progress for the voice demo"* (option A, as rehearsed in DEMO.md).
+
+4. **Rewrite §7's intents as the tool split and define the retry rule (§7, §4). Entries #9, #11, #20.**
+   - *"status → get_project_status (no AI); cancel → cancel_request (code-only); everything else → request_feature, whose classifier returns in_scope / out_of_scope / already_requested per feature."*
+   - *"Retry once: nudge only for invalid output; on rate limit wait for retry-after (≤3 s live); otherwise plain retry. Live LLM timeout ≤8 s."*
+   - *"Filler only if the reply takes more than about 1 s."*
+
+5. **Add a "before you start" environment checklist and make the practice header complete (§9 step 1, Practice header, §3, step 7). Entries #1, #2, #3, #6, #24, #26.**
+   - `python --version` prints 3.11+ (it was the Store stub here)
+   - the port is free (an old prototype held 8000)
+   - `gh auth status` is logged in (it can't be done from the VS Code chat)
+   - put DESIGN.md in the folder, or "build it from §8 without asking"
+   - practice runs push to a **private** repo (the ForgeX prior-work rule)
+   - the only practice questions are DB and design
+
+### How long each step took (about 4.8 h of build time in total)
+
+| Step | Time | vs. expected |
+|---|---|---|
+| 1. Scaffold, DB, seed | ~15 min | as expected (port clash, commit bug) |
+| 2. LLM adapter + live tools | ~20 min | faster |
+| 3. Change Orders + safety nets | ~30 min | ~8 min lost to the Groq rate limit |
+| 4. Dashboard, client page, Koala endpoints, fake Koala | ~60 min | biggest step; ~10 min on font/Groq slowness |
+| 5. Browser voice | ~30 min | faster (step 4 had built the agent loop) |
+| 6. Onboarding | ~35 min | ~6 min escaping bug, plus an internet drop |
+| 7. Polish, docs, repo | ~50 min | GitHub login detour |
+
+At the hackathon (10:30–20:30, minus talks), the same plan plus the real swap (about 2.5 h, see SWAP_TO_REAL.md) fits, but **voice end to end by mid-afternoon is tight**. Do steps 1–3 by about 13:00 and the Hey Koala integration straight after.
+
+### Risky to try live at the hackathon
+
+1. **Hey Koala speaking `say` word for word.** In practice the fake loop *guaranteed* it; with the real agent it rests on prompt adherence. A paraphrased price or "I'll log it" on a duplicate breaks the core promise. Test this first and hardest. Have the typed backup (our own loop, which does guarantee it) ready.
+2. **The hang-up race (#18).** Pressing End during "No wait, I meant X" lost the corrected request in practice. The real `call_event_webhook` can race an in-flight tool call the same way. Add the grace period before the demo.
+3. **Quotas and cold starts.** The Groq free tier (8k tokens/min) throttled us, and one call stalled for 15 s. Bedrock's workshop quota is unknown, so ask at check-in, warm up just before going on stage, and never run test scripts right before the demo.
+4. **Venue Wi-Fi.** Browser speech recognition, Hey Koala, LiveKit and Bedrock all need the network. Fonts are already local. Keep a local copy of the `livekit-client` script, and keep `LLM_MODE=mock` plus typed chat as the "everything is down" path (verified: 20/20 offline).
+5. **Unknown Hey Koala details.** The `call_event_webhook` payload shape, whether transcripts reach the browser, and the tool-call timeout are all unknown. `/koala/events` accepts any end-like event on purpose; confirm the rest at the 9:45 talk rather than guessing on stage.
+6. **Process risks.** Don't run uvicorn with `--reload` inside OneDrive. `python -m app.seed --reset` changes the client links, so re-copy them. Never write regex-heavy code through shell heredocs (#23).
 
 ---
 
@@ -105,8 +160,9 @@ _Practice run started 2026-12-03. Each entry: prompt section · what happened ·
 - **What happened:** writing Python with `` through a bash heredoc into a Python string turned it into a literal backspace character, silently breaking two regexes (mock client-name extraction). About 6 min lost. Lesson: write code files with the editor tool, never through nested shell-plus-Python string escaping.
 - **Suggested fix:** none for the prompt.
 
-### Note: the user's voice test of step 5 has not been reported yet
-- Step 6 started before the human voice run-through, so mishearing rate and TTS quality are still unknown.
+### Note: human voice test (step 5)
+- After step 7, the user ran the full demo by voice in Edge and reported it as **good**. No mishearing or latency problems were reported. Not tested: a noisy room, laptop speakers without headphones, or Chrome.
+
 ### 24. "Push to a public GitHub repo" conflicts with the ForgeX prior-work rule, for a practice run (§7 step 7, ForgeX rule)
 - **What happened:** step 7 says to push to a **public** repo, but this is the rehearsal, and ForgeX requires core logic to be written during the event. A public practice repo could look like prior work next to the real submission. **User decision:** private GitHub repo for the practice build. The user first chose to keep this log local, then changed their mind and added it to the repo.
 - **Suggested fix:** in the practice header, add "Practice run: push to a PRIVATE repo. Create the public submission repo fresh at the hackathon."
