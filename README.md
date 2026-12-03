@@ -7,10 +7,18 @@ Change Orders that land on the agency PM's desk, ready to approve and quote.
 
 > *The PM never took the call, and the agency didn't give away a week of free work.*
 
-Built for **ForgeX 2026**. Production stack: **AWS Bedrock** (reasoning) + **Hey Koala Voice AI** (voice)
-+ FastAPI. This repo also runs today in a no-cloud practice mode (see [below](#practice-mode)).
+**Status:** working prototype, built in a day as a rehearsal for the ForgeX 2026 hackathon. It runs
+on **Groq** (or a fully offline keyword mock) plus the browser's speech APIs, with FastAPI and SQLite.
+The AI and voice layers each sit behind one seam, designed for a swap to **AWS Bedrock** and the
+**Hey Koala** voice API (see [below](#stand-ins-and-the-swap-to-bedrock--hey-koala)).
 
 ![Client conversation](docs/screenshots/03_client_conversation.png)
+
+## The problem
+
+Software agencies lose margin to scope creep a little at a time: "just one small thing" said on a
+client call, never written down, never billed. ScopeGuard catches those moments and turns each one
+into a priced Change Order. A human always approves the price; the AI never quotes one.
 
 ## What it does
 
@@ -67,9 +75,10 @@ tools on our server. Inside them the LLM only **labels**; **code** checks the la
 really on file and writes the exact sentence the agent speaks. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 Design system: [DESIGN.md](DESIGN.md).
 
-## Practice mode
+## Stand-ins and the swap to Bedrock + Hey Koala
 
-Built as a full rehearsal before the hackathon, with stand-ins behind clean seams:
+The hackathon stack (AWS Bedrock + Hey Koala) needs on-site credentials, so this build uses
+stand-ins behind clean seams:
 
 | Production | Practice stand-in | Seam |
 |---|---|---|
