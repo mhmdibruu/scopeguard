@@ -129,4 +129,4 @@ _Practice run started 2026-12-03. Each entry: prompt section · what happened ·
 - **Step 4 (DESIGN.md, Koala endpoints, fake Koala, 3 pages, e2e test, screenshot QA):** about 60 min. The biggest step, as expected, plus about 10 min on font/Groq slowness during screenshots.
 - **Step 5 (Web Speech voice, filler, hands-free, fake-mic test, End-race fix):** about 30 min. Faster than expected, because step 4 already built the agent loop.
 - **Step 6 (onboarding: PDF/paste extraction, grounding checks, 3-stage UI, sample PDFs, tests):** about 35 min, including about 6 min on the regex-escaping snag and an internet drop.
-- **Step 7 (fonts, error states, screenshots, README/ARCHITECTURE/DEMO/SWAP_TO_REAL, regression + offline runs, git):** about 45 min so far (push pending GitHub login).
+- **Step 7 (fonts, error states, screenshots, README/ARCHITECTURE/DEMO/SWAP_TO_REAL, regression + offline runs, git):** about 50 min, including the GitHub login detour (`! gh auth login` doesn't work in the VS Code extension; it has to run in a real terminal).
