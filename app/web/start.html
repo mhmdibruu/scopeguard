@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScopeGuard · Demo launcher</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .hero { max-width: 760px; margin: 8px 0 32px; }
+  .hero h1 { font-size: 40px; }
+  .hero p { font-size: 18px; color: var(--ink-2); margin: 12px 0 0; }
+  .agencies { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; }
+  .agency-card h2 { display: flex; align-items: center; gap: 10px; }
+  .agency-card .sw { width: 14px; height: 14px; border-radius: 2px; }
+  .agency-card ul { list-style: none; padding: 0; margin: 14px 0 20px; }
+  .agency-card li { padding: 10px 0; border-top: 1px dashed var(--rule); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .note { margin-top: 32px; font-size: 14px; color: var(--ink-3); max-width: 760px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="swatch" aria-hidden="true"></span>ScopeGuard</div>
+  <span class="sub">Demo launcher · for judges, not clients</span>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <p class="label">AI project assistant for software agencies</p>
+    <h1>The PM never took the call, and the agency didn't give away a week of free work.</h1>
+    <p>Each agency gets a private dashboard. Each client gets a private link to their own project and a voice assistant that knows the signed Statement of Work.</p>
+  </section>
+  <div class="agencies" id="agencies"><div class="empty">Loading agencies…</div></div>
+  <p class="note">One product and one database for every agency, separated by tenant. Real clients never see this page: they only ever open the private link their agency sends them. Real agency sign-in (magic links) is the next step after the hackathon.</p>
+</main>
+<script src="/static/common.js"></script>
+<script>
+(async () => {
+  const box = document.getElementById("agencies");
+  try {
+    const agencies = await api("/api/demo");
+    box.innerHTML = agencies.map(a => `
+      <article class="card agency-card">
+        <p class="label">Agency workspace</p>
+        <h2><span class="sw" style="background:${esc(a.brand_color || "#1F3FB8")}"></span>${esc(a.name)}</h2>
+        <ul>${a.projects.map(p => `
+          <li><span><strong>${esc(p.name)}</strong><br><span class="muted">${esc(p.client_name)}</span></span>
+              <a class="btn-quiet" href="${esc(p.client_link)}" target="_blank" rel="noopener">Client link ↗</a></li>`).join("")
+          || `<li class="muted">No projects yet</li>`}
+        </ul>
+        <a class="btn btn-primary" href="/agency/${esc(a.slug)}">Open dashboard</a>
+      </article>`).join("");
+  } catch (e) {
+    box.innerHTML = `<div class="error-banner">Couldn't load the demo: ${esc(e.message)}</div>`;
+  }
+})();
+</script>
+</body>
+</html>

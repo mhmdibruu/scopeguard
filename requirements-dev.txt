@@ -1,0 +1,1 @@
+playwright>=1.48   # screenshots + voice wiring test (uses installed Edge; no browser download)

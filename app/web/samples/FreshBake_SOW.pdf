@@ -1,0 +1,141 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 1614 >>
+stream
+BT
+72 740 Td
+15 TL
+/F2 13 Tf
+(STATEMENT OF WORK) Tj
+T*
+/F1 11 Tf
+/F1 11 Tf
+(FreshBake Delivery App - Phase 1) Tj
+T*
+/F1 11 Tf
+(Prepared by Northwind Studio for FreshBake Ltd.) Tj
+T*
+/F1 11 Tf
+(Date: 2 November 2026) Tj
+T*
+/F1 11 Tf
+() Tj
+T*
+/F2 13 Tf
+(1. Background) Tj
+T*
+/F1 11 Tf
+/F1 11 Tf
+(FreshBake Ltd runs three bakeries and wants customers to order online for) Tj
+T*
+/F1 11 Tf
+(delivery and pickup. This SOW covers the first release \(Phase 1\).) Tj
+T*
+/F1 11 Tf
+() Tj
+T*
+/F2 13 Tf
+(2. In scope \(Phase 1 deliverables\)) Tj
+T*
+/F1 11 Tf
+/F1 11 Tf
+(- User login with email and Google) Tj
+T*
+/F1 11 Tf
+(- Menu catalog with search) Tj
+T*
+/F1 11 Tf
+(- Shopping cart and Stripe card payments) Tj
+T*
+/F1 11 Tf
+(- Order confirmation email) Tj
+T*
+/F1 11 Tf
+(- Admin menu editor for bakery staff) Tj
+T*
+/F1 11 Tf
+() Tj
+T*
+/F2 13 Tf
+(3. Out of scope \(Phase 1\)) Tj
+T*
+/F1 11 Tf
+/F1 11 Tf
+(- Live GPS driver tracking) Tj
+T*
+/F1 11 Tf
+(- Loyalty points or rewards program) Tj
+T*
+/F1 11 Tf
+(- Push notifications) Tj
+T*
+/F1 11 Tf
+(- Native iOS and Android apps) Tj
+T*
+/F1 11 Tf
+(- Multi-language support) Tj
+T*
+/F1 11 Tf
+() Tj
+T*
+/F2 13 Tf
+(4. Commercials) Tj
+T*
+/F1 11 Tf
+/F1 11 Tf
+(Time and materials at USD 95 per hour, invoiced monthly, net 30.) Tj
+T*
+/F1 11 Tf
+(Estimated Phase 1 budget: 320 hours.) Tj
+T*
+/F1 11 Tf
+(Any work outside Section 2 requires a signed Change Order.) Tj
+T*
+/F1 11 Tf
+() Tj
+T*
+/F2 13 Tf
+(5. Timeline) Tj
+T*
+/F1 11 Tf
+/F1 11 Tf
+(Kick-off 9 November 2026. Target launch 15 January 2027.) Tj
+T*
+/F1 11 Tf
+() Tj
+T*
+/F1 11 Tf
+(Signed: Northwind Studio            Signed: FreshBake Ltd) Tj
+T*
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 5 0 R >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000185 00000 n 
+0000000260 00000 n 
+0000001926 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2062
+%%EOF

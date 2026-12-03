@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · ScopeGuard</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="swatch" aria-hidden="true"></span><span id="agency-name">Dashboard</span><span class="sub">Dashboard</span></div>
+  <a href="/">← Demo launcher</a>
+</header>
+
+<main class="wrap">
+  <div id="error"></div>
+
+  <section aria-labelledby="inbox-title">
+    <div class="page-head">
+      <div>
+        <h1 id="inbox-title">While you were out</h1>
+        <p id="inbox-sub">Change Orders drafted from client calls arrive here live.</p>
+      </div>
+    </div>
+    <div id="slips" class="slips"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section style="margin-top:48px" aria-labelledby="projects-title">
+    <div class="page-head">
+      <div><h1 id="projects-title">Projects</h1><p>Scope and sprint board. Edits are what the assistant tells clients.</p></div>
+      <a class="btn btn-primary" id="new-project" href="#">+ New project</a>
+    </div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="project"></div>
+  </section>
+</main>
+
+<script src="/static/common.js"></script>
+<script>
+const slug = location.pathname.split("/").filter(Boolean).pop();
+const seen = new Set();          // change order ids already shown (to animate only new ones)
+const approvedSeen = new Set();
+let firstLoad = true, agency = null, projects = [], currentProject = null;
+document.getElementById("new-project").href = `/agency/${slug}/new`;
+
+function slipHTML(co, isNew, justApproved) {
+  const approved = co.status === "approved";
+  return `
+  <article class="slip ${approved ? "approved" : ""} ${isNew ? "new" : ""}" data-id="${co.id}">
+    <div class="slip-title">While you were out</div>
+    <div class="slip-sub">Change order no. ${String(co.id).padStart(4, "0")}</div>
+    <div class="slip-row"><span class="k">To</span><span class="v">${esc(agency.name)} PM</span></div>
+    <div class="slip-row"><span class="k">From</span><span class="v">${esc(co.client_name)} <span class="muted" style="font-weight:400">· ${esc(co.project_name)}</span></span></div>
+    <div class="slip-row"><span class="k">Re</span><span class="v">${esc(co.feature_name)}</span></div>
+    <div class="slip-row"><span class="k">Date</span><span class="v num">${esc(shortDate(co.created_at))}</span></div>
+    <div class="slip-checks" aria-hidden="true"><span>☑ Telephoned</span><span>☑ Wants a change</span><span>☐ Will call again</span></div>
+    <div class="slip-msg-label">Message</div>
+    <p class="slip-msg">“${esc(co.transcript_snippet)}”</p>
+    <div class="slip-calc">
+      <p class="reason">${esc(co.reason)}</p>
+      <div class="math"><span class="num">${hours(co.estimated_hours)} × ${money(agency.hourly_rate)}/h</span><strong class="money">${money(co.estimated_cost)}</strong></div>
+    </div>
+    <div class="slip-actions"><button class="btn btn-primary" data-approve="${co.id}">Approve &amp; send quote</button></div>
+    ${approved ? `<div class="stamp ${justApproved ? "new" : ""}">Quote sent<small class="num">${money(co.estimated_cost)}</small></div>` : ""}
+  </article>`;
+}
+
+async function refresh() {
+  const data = await api(`/api/agency/${slug}`);
+  agency = data.agency;
+  document.getElementById("agency-name").textContent = agency.name;
+  document.title = `${agency.name} · Dashboard`;
+
+  const cos = data.change_orders;           // newest first
+  const pending = cos.filter(c => c.status === "pending");
+  const ordered = [...pending, ...cos.filter(c => c.status !== "pending")];
+  document.getElementById("inbox-sub").textContent = pending.length
+    ? `${pending.length} change ${pending.length === 1 ? "order is" : "orders are"} waiting for your approval.`
+    : "Nothing waiting. Change Orders drafted from client calls arrive here live.";
+
+  const box = document.getElementById("slips");
+  box.innerHTML = ordered.length ? ordered.map(co => {
+    const isNew = !firstLoad && !seen.has(co.id);
+    const justApproved = !firstLoad && co.status === "approved" && !approvedSeen.has(co.id);
+    return slipHTML(co, isNew, justApproved);
+  }).join("") : `<div class="empty"><strong>No messages yet</strong>When a client asks for something outside their signed scope, the assistant drafts a Change Order and it lands here.</div>`;
+  cos.forEach(c => { seen.add(c.id); if (c.status === "approved") approvedSeen.add(c.id); });
+
+  if (firstLoad || projects.length !== data.projects.length) {
+    projects = data.projects;
+    renderTabs();
+    if (!currentProject && projects.length) loadProject(projects[0].id);
+  }
+  firstLoad = false;
+}
+
+document.getElementById("slips").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-approve]");
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = "Sending…";
+  try {
+    await api(`/api/agency/${slug}/change-orders/${btn.dataset.approve}/approve`, { method: "POST" });
+    await refresh();
+    toast("Quote sent to the client");
+  } catch (err) { btn.disabled = false; btn.textContent = "Approve & send quote"; toast(err.message); }
+});
+
+function renderTabs() {
+  document.getElementById("tabs").innerHTML = projects.map(p =>
+    `<button class="tab" role="tab" data-project="${p.id}" aria-selected="${currentProject && currentProject.id === p.id}">${esc(p.name)}</button>`).join("")
+    || `<div class="empty">No projects yet.</div>`;
+}
+document.getElementById("tabs").addEventListener("click", e => {
+  const t = e.target.closest("[data-project]");
+  if (t) loadProject(Number(t.dataset.project));
+});
+
+async function loadProject(id) {
+  const data = await api(`/api/agency/${slug}/projects/${id}`);
+  currentProject = data.project;
+  renderTabs();
+  const p = data.project;
+  const link = `${location.origin}/c/${p.client_token}`;
+  document.getElementById("project").innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <div><h2>${esc(p.name)}</h2><p class="muted" style="margin:4px 0 0">${esc(p.client_name)} · ${esc(p.phase)}${p.signed_on ? ` · SOW signed <span class="num">${esc(p.signed_on)}</span>` : ""}</p></div>
+      </div>
+      <p class="label" style="margin-bottom:8px">Private client link</p>
+      <div class="linkbox">
+        <input id="client-link" value="${esc(link)}" readonly aria-label="Private client link">
+        <button class="btn btn-secondary" id="copy-link">Copy link</button>
+        <a class="btn-quiet" href="${esc(link)}" target="_blank" rel="noopener">Open ↗</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Signed scope</h2><span class="label">${esc(p.phase)}</span></div>
+      <div class="plan">
+        <div><p class="label">Included</p><ul>${p.included.map(i => `<li><span class="tick">✓</span>${esc(i)}</li>`).join("")}</ul></div>
+        <div><p class="label">Excluded (Change Order needed)</p><ul>${p.excluded.map(i => `<li><span class="plus">+</span>${esc(i)}</li>`).join("")}</ul></div>
+      </div>
+      <details><summary>Show full SOW text</summary><div class="sow ruled" style="margin-top:12px">${esc(p.sow_text)}</div></details>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>Sprint tracker</h2><span class="saved" id="saved">Saved ✓</span></div>
+      <table class="tracker">
+        <thead><tr><th class="label">Task</th><th class="label">Status</th><th class="label">Progress</th><th class="label">Note for the client</th></tr></thead>
+        <tbody>${data.tasks.map(t => `
+          <tr data-task="${t.id}">
+            <td><input type="text" data-f="name" value="${esc(t.name)}" aria-label="Task name"></td>
+            <td><select data-f="status" aria-label="Status">${["Pending", "In Progress", "Completed"].map(s => `<option ${s === t.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+            <td style="white-space:nowrap"><input type="number" min="0" max="100" step="5" data-f="progress" value="${t.progress}" aria-label="Progress percent"> %<span class="mini-track"><i style="width:${t.progress}%"></i></span></td>
+            <td><input type="text" data-f="note" value="${esc(t.note)}" placeholder="Optional" aria-label="Note"></td>
+          </tr>`).join("")}
+        </tbody>
+      </table>
+      <form id="add-task" class="linkbox" style="margin-top:16px">
+        <input name="name" placeholder="Add a task, e.g. Order confirmation email" aria-label="New task name" required>
+        <button class="btn btn-secondary">Add task</button>
+      </form>
+    </div>`;
+
+  document.getElementById("copy-link").onclick = async () => {
+    try { await navigator.clipboard.writeText(link); } catch (_) { document.getElementById("client-link").select(); document.execCommand("copy"); }
+    toast("Client link copied");
+  };
+  document.querySelectorAll("tr[data-task] [data-f]").forEach(input =>
+    input.addEventListener("change", () => saveTask(input)));
+  document.getElementById("add-task").onsubmit = async e => {
+    e.preventDefault();
+    const name = e.target.name.value.trim();
+    if (!name) return;
+    try { await api(`/api/agency/${slug}/projects/${id}/tasks`, { method: "POST", body: { name } }); loadProject(id); }
+    catch (err) { toast(err.message); }
+  };
+}
+
+async function saveTask(input) {
+  const row = input.closest("tr");
+  const body = { [input.dataset.f]: input.dataset.f === "progress" ? Number(input.value) : input.value };
+  try {
+    const t = await api(`/api/agency/${slug}/tasks/${row.dataset.task}`, { method: "PATCH", body });
+    row.querySelector('[data-f="status"]').value = t.status;   // server keeps status/progress consistent
+    row.querySelector('[data-f="progress"]').value = t.progress;
+    row.querySelector(".mini-track i").style.width = t.progress + "%";
+    const s = document.getElementById("saved");
+    s.classList.add("show"); setTimeout(() => s.classList.remove("show"), 1500);
+  } catch (err) { toast(err.message); }
+}
+
+const poller = poll(async () => {
+  try { await refresh(); document.getElementById("error").innerHTML = ""; }
+  catch (e) {
+    if (e.message === "Agency not found") {
+      clearInterval(poller);
+      document.querySelectorAll("main > section").forEach(el => el.hidden = true);
+      document.getElementById("error").innerHTML = `<div class="error-banner">This agency workspace doesn't exist. <a href="/">Back to the demo launcher</a></div>`;
+      return;
+    }
+    document.getElementById("error").innerHTML = `<div class="error-banner">Can't reach the server. Retrying…</div>`;
+    throw e;
+  }
+}, 3000);
+</script>
+</body>
+</html>

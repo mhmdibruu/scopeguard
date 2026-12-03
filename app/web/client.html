@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your project</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="swatch" id="swatch" aria-hidden="true"></span><span id="agency-name">&nbsp;</span></div>
+  <span class="sub">Client portal · powered by ScopeGuard</span>
+</header>
+
+<main class="wrap">
+  <div id="error"></div>
+  <div class="page-head">
+    <div>
+      <p class="label" id="client-name">&nbsp;</p>
+      <h1 id="project-name">Loading your project…</h1>
+      <p id="phase"></p>
+    </div>
+  </div>
+
+  <div class="client-grid">
+    <div>
+      <section class="card" aria-labelledby="progress-title">
+        <div class="card-head"><h2 id="progress-title">Progress</h2><span class="label" id="overall"></span></div>
+        <ol class="milestones" id="tasks"></ol>
+      </section>
+
+      <section class="card" aria-labelledby="plan-title">
+        <div class="card-head"><h2 id="plan-title">Your plan</h2><span class="label" id="plan-phase"></span></div>
+        <div class="plan">
+          <div><p class="label">Included</p><ul id="included"></ul></div>
+          <div><p class="label">Available as add-ons</p><ul id="addons"></ul></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="req-title">
+        <div class="card-head"><h2 id="req-title">Your requests</h2></div>
+        <ul class="request-list" id="requests"></ul>
+      </section>
+    </div>
+
+    <aside class="card assistant" aria-labelledby="assistant-title">
+      <div class="assistant-head">
+        <div><h2 id="assistant-title">Project assistant</h2><p class="muted" style="margin:2px 0 0;font-size:14px">Ask about progress or new ideas</p></div>
+        <span class="state" id="state" aria-live="polite">Not connected</span>
+      </div>
+      <div class="transcript ruled" id="transcript" aria-live="polite">
+        <p class="line system">Start a conversation to talk with your project assistant.</p>
+      </div>
+      <div class="logged" id="logged" hidden>
+        <p class="label">Logged in this conversation</p>
+        <div class="tags" id="logged-tags"></div>
+      </div>
+      <form class="composer" id="composer">
+        <button type="button" class="mic" id="mic" disabled aria-pressed="false" title="Speak (tap again to send, tap while it talks to interrupt)">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>
+          <span class="sr">Speak</span>
+        </button>
+        <label class="sr" for="msg">Message</label>
+        <input id="msg" autocomplete="off" placeholder="Tap the mic or type…" disabled>
+        <button class="btn btn-primary" id="send" disabled>Send</button>
+      </form>
+      <div class="voice-opts" id="voice-opts">
+        <label><input type="checkbox" id="opt-speak" checked> Read replies aloud</label>
+        <label><input type="checkbox" id="opt-handsfree" checked> Hands-free</label>
+      </div>
+      <p class="voice-note" id="voice-note" hidden>Voice works in Chrome or Edge. You can still type here.</p>
+      <div class="composer" style="border-top:0;padding-top:0;justify-content:space-between">
+        <button class="btn btn-primary" id="start">Start conversation</button>
+        <button class="btn btn-secondary" id="end" hidden>End conversation</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="/static/common.js"></script>
+<script>
+const token = location.pathname.split("/").filter(Boolean).pop();
+const $ = id => document.getElementById(id);
+let call = null;        // { id } while a conversation is open
+let busy = false;
+let inflight = null;   // the /say request in progress, so End can wait for it
+
+// ------------------------------------------------------------ project view
+async function refresh() {
+  const v = await api(`/api/client/${token}`);
+  $("agency-name").textContent = v.agency.name;
+  if (v.agency.brand_color) $("swatch").style.background = v.agency.brand_color;
+  document.title = `${v.project.name} · ${v.agency.name}`;
+  $("client-name").textContent = v.project.client_name;
+  $("project-name").textContent = v.project.name;
+  $("phase").textContent = `${v.project.phase} · built by ${v.agency.name}`;
+  $("plan-phase").textContent = v.project.phase;
+
+  const avg = v.tasks.length ? Math.round(v.tasks.reduce((s, t) => s + t.progress, 0) / v.tasks.length) : 0;
+  $("overall").textContent = v.tasks.length ? `${avg}% overall` : "";
+  $("tasks").innerHTML = v.tasks.map(t => {
+    const cls = t.status === "Completed" ? "done" : t.status === "In Progress" ? "doing" : "";
+    return `<li class="milestone">
+      <span class="name"><span class="dot ${cls}" aria-hidden="true"></span>${esc(t.name)} <span class="status-word">${esc(t.status)}</span></span>
+      <span class="pct">${t.progress}%</span>
+      <span class="track" role="progressbar" aria-label="${esc(t.name)}" aria-valuenow="${t.progress}" aria-valuemin="0" aria-valuemax="100"><i style="width:${t.progress}%"></i></span>
+      ${t.note ? `<span class="note">${esc(t.note)}</span>` : ""}
+    </li>`;
+  }).join("") || `<li class="empty">Your agency hasn't added tasks yet.</li>`;
+
+  $("included").innerHTML = v.plan.included.map(i => `<li><span class="tick">✓</span>${esc(i)}</li>`).join("");
+  $("addons").innerHTML = v.plan.add_ons.map(i => `<li><span class="plus">+</span>${esc(i)}</li>`).join("");
+
+  $("requests").innerHTML = v.requests.map(r => `
+    <li><span>${esc(r.feature)}</span>
+        <span class="tag ${r.status === "quote_sent" ? "sent" : "review"}">${r.status === "quote_sent" ? `Quote sent <small>· ${money(r.quote)}</small>` : "Under review"}</span></li>`).join("")
+    || `<li class="muted" style="border:0">No extra requests yet. Ask the assistant about anything new and it will be logged here for your agency to review.</li>`;
+}
+
+// ------------------------------------------------------------ conversation
+function line(role, text) {
+  const p = document.createElement("p");
+  p.className = `line ${role}`;
+  p.textContent = text;
+  $("transcript").append(p);
+  $("transcript").scrollTop = $("transcript").scrollHeight;
+}
+
+function setState(kind, text) {
+  const s = $("state");
+  s.className = `state ${kind}`;
+  s.innerHTML = kind === "thinking" ? `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>${esc(text)}` : esc(text);
+}
+
+function renderLogged(tags) {
+  $("logged").hidden = !tags.length;
+  $("logged-tags").innerHTML = tags.map(t =>
+    `<span class="tag review">${esc(t.feature)}<button type="button" class="btn-quiet" data-undo="${esc(t.id)}" aria-label="Undo ${esc(t.feature)}">Undo</button></span>`).join("");
+}
+
+function setLive(on) {
+  $("msg").disabled = $("send").disabled = !on;
+  $("mic").disabled = !on || !voice.supported;
+  $("start").hidden = on;
+  $("end").hidden = !on;
+}
+
+
+$("start").onclick = async () => {
+  $("start").disabled = true;
+  $("transcript").innerHTML = "";
+  setState("thinking", "Connecting…");
+  try {
+    const r = await api(`/api/client/${token}/calls`, { method: "POST" });
+    call = { id: r.conversation_id };
+    voice.handsFreeActive = voice.supported && $("opt-handsfree").checked;  // like ChatGPT voice mode
+    setLive(true);
+    setState("live", "Connected");
+    renderLogged([]);
+    line("agent", r.first_message);
+    if (!voice.handsFreeActive) $("msg").focus();
+    onAssistantReply(r.first_message);
+  } catch (e) {
+    line("system", e.message);
+    setState("", "Not connected");
+  } finally { $("start").disabled = false; }
+};
+
+async function sendText(text) {
+  if (!call || busy || !text.trim()) return;
+  busy = true;
+  line("client", text);
+  setState("thinking", "Checking your plan…");
+  $("send").disabled = true;
+  // Filler to hide latency (stand-in for Hey Koala's thinking_sound).
+  const filler = setTimeout(() => speakFiller(text), 900);
+  let reply = null;
+  try {
+    inflight = api(`/api/client/${token}/calls/${call.id}/say`, { method: "POST", body: { text } });
+    const r = await inflight;
+    reply = r.reply;
+    line("agent", r.reply);
+    renderLogged(r.logged);
+  } catch (e) {
+    line("system", e.message);
+  } finally {
+    clearTimeout(filler);
+    inflight = null;
+    busy = false;
+    if (call) { setState("live", "Connected"); $("send").disabled = false; }
+  }
+  if (reply) onAssistantReply(reply);
+}
+
+$("composer").onsubmit = e => {
+  e.preventDefault();
+  stopListening(true);   // typing wins over a half-heard sentence
+  const text = $("msg").value;
+  $("msg").value = "";
+  sendText(text);
+};
+
+$("logged-tags").addEventListener("click", async e => {
+  const b = e.target.closest("[data-undo]");
+  if (!b || !call) return;
+  b.disabled = true;
+  try {
+    const r = await api(`/api/client/${token}/calls/${call.id}/undo`, { method: "POST", body: { id: b.dataset.undo } });
+    line("system", r.say);
+    renderLogged(r.logged);
+  } catch (err) { b.disabled = false; toast(err.message); }
+});
+
+$("end").onclick = async () => {
+  if (!call) return;
+  if (inflight) {                      // don't hang up mid-answer: the last request would be lost
+    $("end").disabled = true;
+    try { await inflight; } catch (_) {}
+    $("end").disabled = false;
+  }
+  if (!call) return;
+  const id = call.id;
+  voice.handsFreeActive = false;
+  call = null;
+  stopListening(true);
+  stopSpeaking();
+  setLive(false);
+  setState("thinking", "Sending your requests…");
+  try {
+    const r = await api(`/api/client/${token}/calls/${id}/end`, { method: "POST" });
+    line("system", r.sent_for_review
+      ? "Conversation ended. Your requests have been sent to your project manager for review."
+      : "Conversation ended.");
+    await refresh();
+  } catch (e) { line("system", e.message); }
+  renderLogged([]);
+  setState("", "Not connected");
+  $("start").textContent = "Start a new conversation";
+};
+
+// ============================================================ voice (Web Speech API)
+// Practice-run stand-in for Hey Koala's audio (LiveKit). Speech becomes text
+// and goes through exactly the same /say endpoint as typing.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const voice = {
+  supported: !!SR && "speechSynthesis" in window,
+  rec: null, listening: false, speaking: false, handsFreeActive: false, ttsVoice: null,
+};
+if (!voice.supported) { $("voice-note").hidden = false; $("voice-opts").hidden = true; }
+
+function pickVoice() {
+  if (!("speechSynthesis" in window)) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+  voice.ttsVoice =
+    vs.find(v => /natural/i.test(v.name) && /en[-_](US|GB)/i.test(v.lang)) ||   // Edge's neural voices
+    vs.find(v => /Google (US|UK) English/i.test(v.name)) ||                    // Chrome's
+    vs.find(v => /en[-_]US/i.test(v.lang)) || vs[0] || null;
+}
+if ("speechSynthesis" in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+function updateMic() {
+  const m = $("mic");
+  m.classList.toggle("listening", voice.listening);
+  m.setAttribute("aria-pressed", String(voice.listening));
+  m.title = voice.listening ? "Listening: tap to send" : voice.speaking ? "Tap to interrupt" : "Tap to speak";
+}
+
+// Speak sentence by sentence (Chrome cuts off long single utterances).
+function speakQueue(text, { filler = false } = {}) {
+  return new Promise(resolve => {
+    if (!voice.supported || !$("opt-speak").checked || !text) return resolve();
+    const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+    voice.speaking = true;
+    if (!filler) setState("speaking", "Speaking…");
+    updateMic();
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part.trim());
+      if (voice.ttsVoice) { u.voice = voice.ttsVoice; u.lang = voice.ttsVoice.lang; }
+      u.rate = 1.04;
+      if (i === parts.length - 1) u.onend = u.onerror = () => { voice.speaking = speechSynthesis.speaking; updateMic(); resolve(); };
+      speechSynthesis.speak(u);
+    });
+  });
+}
+
+function stopSpeaking() {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  voice.speaking = false;
+  updateMic();
+}
+
+const STATUS_HINT = /(how.?s|how is|status|progress|going|update|when|done|finished)/i;
+function speakFiller(text) {
+  if (!busy) return;
+  speakQueue(STATUS_HINT.test(text) ? "Let me pull up your sprint board." :
+             "Let me check that against your Statement of Work.", { filler: true });
+}
+
+// Called with every assistant reply: read it out, then (hands-free) listen again.
+async function onAssistantReply(text) {
+  await speakQueue(text);
+  if (call && !busy) setState("live", "Connected");
+  if (call && voice.handsFreeActive && !voice.speaking && !busy) listen();
+}
+
+function listen() {
+  if (!voice.supported || !call || busy || voice.listening) return;
+  stopSpeaking();                       // barge-in: the client talks over the assistant
+  const rec = new SR();
+  rec.lang = "en-US";
+  rec.interimResults = true;
+  rec.continuous = false;               // one utterance per turn; ends on a pause
+  let finalText = "";
+  rec.onresult = e => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const r = e.results[i];
+      if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
+    }
+    $("msg").value = (finalText + " " + interim).trim();
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+      voice.handsFreeActive = false;
+      line("system", "The microphone is blocked. Allow it from the icon in the address bar, or type instead.");
+    } else if (e.error === "network") {
+      line("system", "Speech recognition needs an internet connection. You can type instead.");
+    } else if (e.error !== "no-speech" && e.error !== "aborted") {
+      line("system", `Voice problem (${e.error}). You can type instead.`);
+    }
+  };
+  rec.onend = () => {
+    const text = rec._discard ? "" : finalText.trim() || $("msg").value.trim();
+    voice.listening = false; voice.rec = null; updateMic();
+    $("msg").value = "";
+    if (text) sendText(text);
+    else if (call && !busy) setState("live", "Connected");   // silence: wait for a tap
+  };
+  voice.rec = rec;
+  voice.listening = true;
+  updateMic();
+  setState("listening", "Listening…");
+  try { rec.start(); } catch (_) { voice.listening = false; updateMic(); }
+}
+
+function stopListening(discard = false) {
+  if (!voice.rec) return;
+  voice.rec._discard = discard;
+  discard ? voice.rec.abort() : voice.rec.stop();
+}
+
+$("mic").onclick = () => {
+  if (voice.listening) return stopListening(false);   // tap again = "I'm done, send it"
+  voice.handsFreeActive = $("opt-handsfree").checked;
+  listen();                                           // also interrupts speech
+};
+$("opt-speak").onchange = () => { if (!$("opt-speak").checked) stopSpeaking(); };
+$("opt-handsfree").onchange = () => { voice.handsFreeActive = call && $("opt-handsfree").checked; };
+
+const poller = poll(async () => {
+  try { await refresh(); $("error").innerHTML = ""; }
+  catch (e) {
+    if (e.message.includes("link")) {          // invalid/expired private link: stop, explain
+      clearInterval(poller);
+      $("project-name").textContent = "This link isn't valid";
+      $("phase").textContent = "Ask your agency to send you a new project link.";
+      $("client-name").textContent = "";
+      $("agency-name").textContent = "Client portal";
+      document.querySelector(".client-grid").hidden = true;
+      document.title = "Link not valid";
+      return;
+    }
+    $("error").innerHTML = `<div class="error-banner">Can't reach the server. Retrying…</div>`;
+    throw e;
+  }
+}, 3000);
+</script>
+</body>
+</html>

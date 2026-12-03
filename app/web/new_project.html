@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New project · ScopeGuard</title>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<style>
+  .steps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 24px; counter-reset: s; }
+  .steps li { counter-increment: s; font: 600 13px/1 var(--head); color: var(--ink-3); padding: 8px 12px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--card); }
+  .steps li::before { content: counter(s) " · "; }
+  .steps li[aria-current=step] { color: var(--blue); border-color: var(--blue); background: var(--blue-wash); }
+  .drop { border: 1.5px dashed var(--ink-3); border-radius: var(--r); padding: 28px; text-align: center; background: var(--paper); cursor: pointer; transition: background .12s, border-color .12s; }
+  .drop:hover, .drop.over { background: var(--blue-wash); border-color: var(--blue); }
+  .drop strong { display: block; font: 700 16px/1.3 var(--head); margin-bottom: 4px; }
+  .or { text-align: center; margin: 18px 0; }
+  textarea { width: 100%; min-height: 200px; resize: vertical; line-height: 1.5; }
+  .fields { display: grid; grid-template-columns: 2fr 2fr 1fr 1fr; gap: 16px; }
+  .field label { display: block; margin-bottom: 6px; }
+  .field input { width: 100%; }
+  .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
+  .item { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .item input { flex: 1; }
+  .item .x { background: none; border: 0; color: var(--ink-3); font-size: 20px; line-height: 1; cursor: pointer; padding: 4px 8px; border-radius: var(--r); }
+  .item .x:hover { color: var(--ink); background: var(--paper-2); }
+  .check { font: 600 10px/1 var(--head); text-transform: uppercase; letter-spacing: .08em; color: var(--ink); border: 1px solid var(--ink); border-radius: 999px; padding: 3px 7px; white-space: nowrap; }
+  .warn { background: var(--paper-2); border: 1px solid var(--rule); border-radius: var(--r); padding: 10px 14px; margin: 0 0 16px; font-size: 14px; color: var(--ink-2); }
+  .actions { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; gap: 12px; flex-wrap: wrap; }
+  .opt { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); }
+  .opt input { accent-color: var(--blue); width: 16px; height: 16px; }
+  .done h2 { font-size: 28px; margin-bottom: 8px; }
+  @media (max-width: 900px) { .fields, .lists { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="swatch" aria-hidden="true"></span><span id="agency-name">&nbsp;</span><span class="sub">New project</span></div>
+  <a id="back" href="#">← Dashboard</a>
+</header>
+
+<main class="wrap" style="max-width:980px">
+  <div class="page-head"><div><h1>New project</h1><p>Upload the signed Statement of Work. ScopeGuard reads the scope; you check it before anything is saved.</p></div></div>
+  <ol class="steps"><li id="s1" aria-current="step">Statement of Work</li><li id="s2">Review scope</li><li id="s3">Share with client</li></ol>
+  <div id="error"></div>
+
+  <!-- 1. Upload -->
+  <section class="card" id="stage-upload">
+    <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    <div class="drop" id="drop" role="button" tabindex="0" aria-label="Upload SOW PDF">
+      <strong id="drop-title">Drop the SOW PDF here</strong>
+      <span class="muted" id="drop-sub">or click to choose a file · PDF with selectable text, up to 10 MB</span>
+    </div>
+    <p class="or label">or paste the text</p>
+    <label class="sr" for="paste">SOW text</label>
+    <textarea id="paste" placeholder="Paste the Statement of Work here…"></textarea>
+    <div class="actions">
+      <span class="muted" style="font-size:14px">No SOW handy? <a href="/static/samples/FreshBake_SOW.pdf" download>Download a sample PDF</a></span>
+      <span style="display:flex;gap:12px;align-items:center"><span class="state" id="reading" hidden></span>
+      <button class="btn btn-primary" id="extract">Read the SOW</button></span>
+    </div>
+  </section>
+
+  <!-- 2. Review -->
+  <section class="card" id="stage-review" hidden>
+    <div id="warnings"></div>
+    <div class="fields">
+      <div class="field"><label class="label" for="f-name">Project name</label><input id="f-name" required></div>
+      <div class="field"><label class="label" for="f-client">Client</label><input id="f-client" required></div>
+      <div class="field"><label class="label" for="f-phase">Phase</label><input id="f-phase"></div>
+      <div class="field"><label class="label" for="f-signed">SOW signed</label><input id="f-signed" type="date"></div>
+    </div>
+    <div class="lists">
+      <div><p class="label" style="margin-bottom:10px">Included in this phase</p><div id="l-included"></div>
+        <button class="btn-quiet" data-add="included">+ Add deliverable</button></div>
+      <div><p class="label" style="margin-bottom:10px">Excluded · needs a Change Order</p><div id="l-excluded"></div>
+        <button class="btn-quiet" data-add="excluded">+ Add exclusion</button></div>
+    </div>
+    <div class="actions">
+      <label class="opt"><input type="checkbox" id="f-tasks" checked> Add a sprint task for each included deliverable</label>
+      <span style="display:flex;gap:8px"><button class="btn btn-secondary" id="restart">Start over</button>
+      <button class="btn btn-primary" id="save">Save project</button></span>
+    </div>
+  </section>
+
+  <!-- 3. Share -->
+  <section class="card done" id="stage-done" hidden>
+    <p class="label">Project created</p>
+    <h2 id="done-title"></h2>
+    <p style="color:var(--ink-2);margin:0 0 20px">Send this private link to your client. It opens their project page and assistant directly; they never see your other clients.</p>
+    <div class="linkbox"><input id="client-link" readonly aria-label="Private client link"><button class="btn btn-primary" id="copy">Copy link</button></div>
+    <div class="actions" style="justify-content:flex-start">
+      <a class="btn btn-secondary" id="open-client" target="_blank" rel="noopener">Open client page ↗</a>
+      <a class="btn-quiet" id="to-dash" href="#">Back to dashboard</a>
+    </div>
+  </section>
+</main>
+
+<script src="/static/common.js"></script>
+<script>
+const slug = location.pathname.split("/").filter(Boolean)[1];
+const $ = id => document.getElementById(id);
+let file = null, sowText = "", unverified = new Set();
+$("back").href = $("to-dash").href = `/agency/${slug}`;
+
+api(`/api/agency/${slug}`).then(d => { $("agency-name").textContent = d.agency.name; document.title = `New project · ${d.agency.name}`; })
+  .catch(() => showError("This agency doesn't exist."));
+
+function showError(msg) { $("error").innerHTML = msg ? `<div class="error-banner">${esc(msg)}</div>` : ""; }
+function stage(n) {
+  ["upload", "review", "done"].forEach((s, i) => { $(`stage-${s}`).hidden = i !== n; $(`s${i + 1}`).toggleAttribute("aria-current", i === n); if (i === n) $(`s${i + 1}`).setAttribute("aria-current", "step"); });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// ---------- 1. upload ----------
+function setFile(f) {
+  if (!f) return;
+  if (!/\.pdf$/i.test(f.name)) { showError("Please choose a PDF file, or paste the text instead."); return; }
+  file = f; showError("");
+  $("drop-title").textContent = f.name;
+  $("drop-sub").textContent = `${Math.round(f.size / 1024)} KB · click to choose a different file`;
+}
+$("drop").onclick = () => $("file").click();
+$("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = e => setFile(e.target.files[0]);
+["dragover", "dragenter"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => setFile(e.dataTransfer.files[0]));
+
+$("extract").onclick = async () => {
+  const text = $("paste").value.trim();
+  if (!file && !text) { showError("Upload a PDF or paste the SOW text first."); return; }
+  showError("");
+  const form = new FormData();
+  if (file) form.append("file", file); else form.append("text", text);
+  $("extract").disabled = true;
+  const r = $("reading"); r.hidden = false; r.className = "state thinking";
+  r.innerHTML = `<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Reading your SOW…`;
+  try {
+    const res = await fetch(`/api/agency/${slug}/sow/extract`, { method: "POST", body: form });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Couldn't read the SOW.");
+    fillReview(data);
+    stage(1);
+  } catch (e) { showError(e.message); }
+  finally { $("extract").disabled = false; r.hidden = true; }
+};
+
+// ---------- 2. review ----------
+function itemRow(list, value = "") {
+  const row = document.createElement("div");
+  row.className = "item";
+  row.innerHTML = `<input aria-label="${list === "included" ? "Included deliverable" : "Exclusion"}" value="${esc(value)}">` +
+    (unverified.has(value) ? `<span class="check" title="We couldn't find this wording in the SOW">Check this</span>` : "") +
+    `<button type="button" class="x" aria-label="Remove">×</button>`;
+  row.querySelector(".x").onclick = () => row.remove();
+  row.querySelector("input").oninput = () => row.querySelector(".check")?.remove();
+  $(`l-${list}`).append(row);
+  return row;
+}
+function fillReview(d) {
+  sowText = d.sow_text;
+  unverified = new Set(d.unverified || []);
+  $("f-name").value = d.project_name; $("f-client").value = d.client_name; $("f-phase").value = d.phase;
+  $("l-included").innerHTML = ""; $("l-excluded").innerHTML = "";
+  d.included.forEach(i => itemRow("included", i));
+  d.excluded.forEach(i => itemRow("excluded", i));
+  const notes = [...d.warnings];
+  if (unverified.size) notes.push(`${unverified.size} item${unverified.size > 1 ? "s" : ""} marked “Check this” didn't match the SOW wording. Edit or remove ${unverified.size > 1 ? "them" : "it"}.`);
+  $("warnings").innerHTML = notes.map(w => `<p class="warn">${esc(w)}</p>`).join("");
+}
+document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => itemRow(b.dataset.add).querySelector("input").focus());
+$("restart").onclick = () => { file = null; $("drop-title").textContent = "Drop the SOW PDF here"; $("drop-sub").textContent = "or click to choose a file · PDF with selectable text, up to 10 MB"; stage(0); };
+
+$("save").onclick = async () => {
+  const values = list => [...document.querySelectorAll(`#l-${list} input`)].map(i => i.value.trim()).filter(Boolean);
+  const body = { name: $("f-name").value.trim(), client_name: $("f-client").value.trim(), phase: $("f-phase").value.trim(),
+                 signed_on: $("f-signed").value || null, included: values("included"), excluded: values("excluded"),
+                 sow_text: sowText, create_tasks: $("f-tasks").checked };
+  $("save").disabled = true; showError("");
+  try {
+    const r = await api(`/api/agency/${slug}/projects`, { method: "POST", body });
+    const link = location.origin + r.client_link;
+    $("done-title").textContent = `${r.name} is ready`;
+    $("client-link").value = link; $("open-client").href = link;
+    stage(2);
+  } catch (e) { showError(e.message); }
+  finally { $("save").disabled = false; }
+};
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("client-link").value); } catch (_) { $("client-link").select(); document.execCommand("copy"); }
+  toast("Client link copied");
+};
+</script>
+</body>
+</html>
